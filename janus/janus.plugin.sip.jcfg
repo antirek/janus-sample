@@ -1,0 +1,7 @@
+general: {
+	keepalive_interval = 120
+	behind_nat = false
+	register_ttl = 3600
+	rtp_port_range = "20000-20100"
+	sip_timer_t1x64 = 32000
+}

@@ -1,0 +1,63 @@
+services:
+  mongo:
+    image: mongo:5.0.8
+    # Порт на хост не публикуем: 27017 часто занят. API ходит по сети compose.
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  asterisk:
+    image: andrius/asterisk:22
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "10000-10099:10000-10099/udp"
+    volumes:
+      - ./asterisk/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - ./asterisk/sounds/custom:/var/lib/asterisk/sounds/custom:ro
+    restart: unless-stopped
+
+  janus:
+    image: canyan/janus-gateway:1.1.4
+    command: ["/usr/local/bin/janus", "-F", "/usr/local/etc/janus"]
+    ports:
+      - "8088:8088"
+      - "8188:8188"
+      - "7088:7088"
+      - "20000-20100:20000-20100/udp"
+    volumes:
+      - ./janus/janus.transport.http.jcfg:/usr/local/etc/janus/janus.transport.http.jcfg:ro
+      - ./janus/janus.transport.websockets.jcfg:/usr/local/etc/janus/janus.transport.websockets.jcfg:ro
+      - ./janus/janus.plugin.sip.jcfg:/usr/local/etc/janus/janus.plugin.sip.jcfg:ro
+    depends_on:
+      - asterisk
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    ports:
+      - "3101:3001"
+    environment:
+      PORT: "3001"
+      MONGODB_URI: mongodb://mongo:27017/janus_softphone
+      CORS_ORIGIN: http://localhost:3100
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  monitor:
+    build: ./monitor
+    ports:
+      - "3110:3110"
+    environment:
+      PORT: "3110"
+      JANUS_ADMIN_URL: http://janus:7088/admin
+      JANUS_ADMIN_SECRET: janusoverlord
+    depends_on:
+      - janus
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
